@@ -140,6 +140,17 @@ function chooseBluffLabel(state, category, realCharacter, bluffPlayer, rng) {
     return anyWrong.length > 0 ? pickWith(rng, anyWrong) : null;
 }
 
+/**
+ * Player-facing text for a "1 of 2" result. It names both players in seat
+ * order and never says which of them is the character (the per-entry
+ * labels are engine-internal and stripped by the adapter).
+ */
+function pairStatement(pair, character) {
+    const names = pair.map((e) => e.name);
+    if (names.length < 2) return `${names[0] || '?'} might be the ${character}.`;
+    return `One of ${names[0]} and ${names[1]} is the ${character}.`;
+}
+
 function pairEntry(player, label) {
     return {
         playerId: player.id,
@@ -222,17 +233,11 @@ function trioInfo(type, category, askerCharacter, zeroNoun, state, askerId, opti
     }
     pair.sort((a, b) => (a.seat || 0) - (b.seat || 0));
 
-    const named = pair.find((entry) => entry.label === character);
-    const other = pair.find((entry) => entry.label !== character);
-    const otherPart =
-        other != null
-            ? ` The other revealed player (${other.name}) might be the ${other.label}.`
-            : '';
     return {
         type,
         character,
         pair,
-        statement: `One of the revealed players (${named ? named.name : '?'}) is the ${character}.${otherPart}`,
+        statement: pairStatement(pair, character),
     };
 }
 
@@ -629,15 +634,11 @@ function poisonedTrio(type, category, zeroNoun, state, askerId, truth, options) 
         }
         pair.sort((a, b) => (a.seat || 0) - (b.seat || 0));
 
-        const other = pair.length > 1 ? pair[1] : null;
-        const otherPart = other
-            ? ` The other revealed player (${other.name}) might be the ${other.label}.`
-            : '';
         return {
             type,
             character: X,
             pair,
-            statement: `One of the revealed players (${pair[0].name}) is the ${X}.${otherPart}`,
+            statement: pairStatement(pair, X),
         };
     };
 

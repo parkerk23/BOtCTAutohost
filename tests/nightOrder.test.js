@@ -58,15 +58,17 @@ describe('night order tables', () => {
         const demonInfoAt = kinds.indexOf('demon-info');
         assert.equal(demonInfoAt, 4, 'Imp demon info comes after the 4 minion-info steps');
         assert.equal(FIRST_NIGHT[0].name, 'Poisoner');
-        // Poisoner and Spy act before the starting-info characters wake.
-        const spyAct = FIRST_NIGHT.findIndex((s) => s.name === 'Spy' && s.kind === 'info');
+        // The Poisoner acts before the starting-info characters wake (4.3);
+        // the Spy sees the grimoire last (official order).
+        const poisonAct = FIRST_NIGHT.findIndex((s) => s.name === 'Poisoner' && s.kind === 'act');
         const washerwoman = FIRST_NIGHT.findIndex((s) => s.name === 'Washerwoman');
-        assert.ok(spyAct > -1 && spyAct < washerwoman, 'Spy acts before Washerwoman info');
+        assert.ok(poisonAct > -1 && poisonAct < washerwoman, 'Poisoner acts before Washerwoman info');
+        assert.equal(FIRST_NIGHT[FIRST_NIGHT.length - 1].name, 'Spy');
     });
 
     it('first night: info order is Washerwoman, Librarian, Investigator, Chef', () => {
         const infoChars = FIRST_NIGHT.filter((s) => s.kind === 'info').map((s) => s.name);
-        const expected = ['Spy', 'Washerwoman', 'Librarian', 'Investigator', 'Chef', 'Empath'];
+        const expected = ['Washerwoman', 'Librarian', 'Investigator', 'Chef', 'Empath', 'Spy'];
         assert.deepEqual(infoChars, expected);
     });
 
@@ -78,9 +80,12 @@ describe('night order tables', () => {
         for (const ongoing of ['Poisoner', 'Spy', 'Monk', 'Empath', 'Fortune Teller', 'Undertaker', 'Butler', 'Imp']) {
             assert.ok(names.includes(ongoing), `${ongoing} must appear on later nights`);
         }
-        // Poisoner acts before Empath info; Imp acts last.
-        assert.ok(names.indexOf('Poisoner') < names.indexOf('Empath'));
-        assert.equal(names[names.length - 1], 'Imp');
+        // Poisoner first; the Imp kills before the Ravenkeeper and Empath
+        // wake (7.1); the Spy sees the grimoire last.
+        assert.equal(names[0], 'Poisoner');
+        assert.ok(names.indexOf('Imp') < names.indexOf('Ravenkeeper'));
+        assert.ok(names.indexOf('Imp') < names.indexOf('Empath'));
+        assert.equal(names[names.length - 1], 'Spy');
     });
 });
 
@@ -116,7 +121,8 @@ describe('nightSequenceFor', () => {
             // demon info
             'Imp',
             // acts and starting info in official order
-            'Poisoner', 'Spy', 'Washerwoman', 'Librarian', 'Investigator', 'Chef', 'Empath', 'Fortune Teller',
+            'Poisoner', 'Washerwoman', 'Librarian', 'Investigator', 'Chef', 'Empath', 'Fortune Teller',
+            'Butler', 'Spy',
         ]);
     });
 
@@ -124,8 +130,8 @@ describe('nightSequenceFor', () => {
         const seq = nightSequenceFor(makeState(fullRoster, 2));
         const chars = charactersOf(seq);
         assert.deepEqual(chars, [
-            'Poisoner', 'Spy', 'Monk', 'Empath', 'Fortune Teller',
-            'Undertaker', 'Butler', 'Imp',
+            'Poisoner', 'Monk', 'Imp', 'Empath', 'Fortune Teller',
+            'Undertaker', 'Butler', 'Spy',
         ]);
         // Ravenkeeper not woken: did not die tonight.
         assert.ok(!chars.includes('Ravenkeeper'));
@@ -143,7 +149,7 @@ describe('nightSequenceFor', () => {
             assert.ok(!chars.includes(dead), `${dead} must be skipped when dead`);
         }
         assert.deepEqual(chars, [
-            'Poisoner', 'Spy', 'Fortune Teller', 'Undertaker', 'Butler', 'Imp',
+            'Poisoner', 'Imp', 'Fortune Teller', 'Undertaker', 'Butler', 'Spy',
         ]);
         // Dead players also skipped on the first night.
         const seq1 = nightSequenceFor(makeState(roster, 1));
@@ -158,8 +164,8 @@ describe('nightSequenceFor', () => {
         );
         const seq = nightSequenceFor(makeState(roster, 2));
         assert.deepEqual(charactersOf(seq), [
-            'Poisoner', 'Spy', 'Monk', 'Empath', 'Fortune Teller',
-            'Undertaker', 'Ravenkeeper', 'Butler', 'Imp',
+            'Poisoner', 'Monk', 'Imp', 'Ravenkeeper', 'Empath', 'Fortune Teller',
+            'Undertaker', 'Butler', 'Spy',
         ]);
 
         // A dead Ravenkeeper who died on a previous night stays asleep.

@@ -171,6 +171,23 @@ function isPoisonedNow(player, state) {
 }
 
 // ---------------------------------------------------------------------------
+// Registration mode (task 8.4)
+// ---------------------------------------------------------------------------
+
+/**
+ * Whether a Recluse/Spy misregisters on this query. Default mode
+ * ('default'): always, which keeps the engine deterministic. Random mode
+ * (state.registrationMode === 'random'): a fresh coin flip per query, the
+ * way a storyteller might choose; state.registrationRng overrides
+ * Math.random for tests.
+ */
+function misregistersNow(state) {
+    if (!state || state.registrationMode !== 'random') return true;
+    const rng = typeof state.registrationRng === 'function' ? state.registrationRng : Math.random;
+    return rng() < 0.5;
+}
+
+// ---------------------------------------------------------------------------
 // Effective registration computation
 // ---------------------------------------------------------------------------
 
@@ -200,9 +217,13 @@ function effectiveRegistration(player, asker, state) {
     const recluseOverlay =
         name === 'Recluse' &&
         !poisoned &&
-        (asksEvil(asker) || asker === 'Virgin');
+        (asksEvil(asker) || asker === 'Virgin') &&
+        misregistersNow(state);
     const spyOverlay =
-        name === 'Spy' && !poisoned && (isInfoAbility(asker) || asker === 'Virgin');
+        name === 'Spy' &&
+        !poisoned &&
+        (isInfoAbility(asker) || asker === 'Virgin') &&
+        misregistersNow(state);
 
     if (poisoned) {
         team = trueTeam === 'good' ? 'evil' : 'good';

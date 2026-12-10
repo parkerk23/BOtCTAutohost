@@ -50,17 +50,17 @@ function roleName(player) {
 }
 
 /**
- * First night — official Trouble Brewing order, restricted to the roles.js
+ * First night - official Trouble Brewing order, restricted to the roles.js
  * character set (Requirement 6.1).
  *
  * 1. Minion info: every Minion learns their team and the Demon.
  * 2. Demon info: the Imp learns its Minions and 3 bluffs.
- * 3. Night actions and starting info in official order. The Poisoner and
- *    Spy act (Poisoner chooses, Spy sees the grimoire) BEFORE the
- *    starting-info characters wake, so poison is in effect when later info
- *    resolves (Requirement 4.3). "Each night*" characters (Monk, Butler,
- *    Undertaker, Ravenkeeper) do not act on the first night. The Imp does
- *    not kill on the first night.
+ * 3. Night actions and starting info in official order. The Poisoner acts
+ *    BEFORE the starting-info characters wake, so poison is in effect when
+ *    later info resolves (Requirement 4.3). The Butler chooses a master and
+ *    the Spy sees the grimoire last. "Each night*" characters (Monk,
+ *    Undertaker, Ravenkeeper) do not act on the first night, and the Imp
+ *    does not kill on the first night.
  */
 const FIRST_NIGHT = Object.freeze([
     Object.freeze({ name: 'Poisoner', kind: 'minion-info' }),
@@ -69,46 +69,47 @@ const FIRST_NIGHT = Object.freeze([
     Object.freeze({ name: 'Baron', kind: 'minion-info' }),
     Object.freeze({ name: 'Imp', kind: 'demon-info' }),
     Object.freeze({ name: 'Poisoner', kind: 'act' }),
-    Object.freeze({ name: 'Spy', kind: 'info' }),
     Object.freeze({ name: 'Washerwoman', kind: 'info' }),
     Object.freeze({ name: 'Librarian', kind: 'info' }),
     Object.freeze({ name: 'Investigator', kind: 'info' }),
     Object.freeze({ name: 'Chef', kind: 'info' }),
     Object.freeze({ name: 'Empath', kind: 'info' }),
     Object.freeze({ name: 'Fortune Teller', kind: 'act' }),
+    Object.freeze({ name: 'Butler', kind: 'act' }),
+    Object.freeze({ name: 'Spy', kind: 'info' }),
 ]);
 
 /**
- * Other nights — official Trouble Brewing order, restricted to roles.js
+ * Other nights - official Trouble Brewing order, restricted to roles.js
  * (Requirement 6.2). First-night-only characters (Washerwoman, Librarian,
- * Investigator, Chef) are absent. "Each night*" characters that did not
- * act on the first night (Monk, Butler, Undertaker) appear here.
+ * Investigator, Chef) are absent.
+ *
+ * The Imp kills before the Ravenkeeper, Empath, Fortune Teller and
+ * Undertaker wake, so a Ravenkeeper killed tonight wakes this same night
+ * (Requirement 7.1) and the Empath counts tonight's living neighbors.
  *
  * The Scarlet Woman is not listed separately: if she became the Imp she
  * simply is the Imp, and the Imp entry wakes her.
  *
- * The Ravenkeeper only wakes the night they die (Requirement 7.1): the
- * engine marks the freshly killed player with `diedTonight` and this table
- * wakes them via `wakesIf`. The Ravenkeeper is dead at that moment, so the
- * alive check must be relaxed for that step specifically.
+ * The Ravenkeeper only wakes the night they die: the engine marks the
+ * freshly killed player with `diedTonight` and this table wakes them via
+ * `wakesIf`. The Ravenkeeper is dead at that moment, so the alive check is
+ * relaxed for that step specifically.
  */
 const OTHER_NIGHTS = Object.freeze([
     Object.freeze({ name: 'Poisoner', kind: 'act' }),
-    Object.freeze({ name: 'Spy', kind: 'info' }),
     Object.freeze({ name: 'Monk', kind: 'act' }),
-    // Note: the Scarlet Woman has no separate step. If she became the Imp
-    // (Requirement 7.3) her role IS the Imp, so the Imp entry below wakes
-    // her in the Imp's slot, in the official Scarlet Woman position.
-    Object.freeze({ name: 'Empath', kind: 'info' }),
-    Object.freeze({ name: 'Fortune Teller', kind: 'act' }),
-    Object.freeze({ name: 'Undertaker', kind: 'info' }),
+    Object.freeze({ name: 'Imp', kind: 'act' }),
     Object.freeze({
         name: 'Ravenkeeper',
         kind: 'act',
         wakesIf: diedTonight,
     }),
+    Object.freeze({ name: 'Empath', kind: 'info' }),
+    Object.freeze({ name: 'Fortune Teller', kind: 'act' }),
+    Object.freeze({ name: 'Undertaker', kind: 'info' }),
     Object.freeze({ name: 'Butler', kind: 'act' }),
-    Object.freeze({ name: 'Imp', kind: 'act' }),
+    Object.freeze({ name: 'Spy', kind: 'info' }),
 ]);
 
 /** Ravenkeeper step: only wake the night the player died. */
@@ -136,40 +137,49 @@ function diedTonight(state, player) {
 function nightSequenceFor(state) {
     if (!state || !Array.isArray(state.players)) return [];
 
-    const firstNight = isFirstNight(state);
-    const table = firstNight ? FIRST_NIGHT : OTHER_NIGHTS;
+    const table = tableFor(state);
     const sequence = [];
-
     for (const step of table) {
-        for (const player of state.players) {
-            if (roleName(player) !== step.name) continue;
-
-            const allowedWhileDead = Boolean(
-                step.wakesIf && step.wakesIf(state, player)
-            );
-            const alive = Boolean(player.alive);
-
-            // Skip dead players unless the step explicitly wakes the dead
-            // (Ravenkeeper dying tonight) or the player registers for the
-            // step through its condition (Scarlet Woman turned Imp).
-            if (!alive && !allowedWhileDead) continue;
-            // For condition-gated steps, the condition must hold at all.
-            if (step.wakesIf && !step.wakesIf(state, player)) continue;
-            // Skip spent one-shot abilities (Requirement 6.3).
-            if (isSpent(player)) continue;
-
-            sequence.push({
-                playerId: player.id,
-                playerName: player.name,
-                seat: player.seat,
-                character: step.name,
-                kind: step.kind,
-                reason: reasonFor(step),
-            });
-        }
+        sequence.push(...entriesForStep(state, step));
     }
-
     return sequence;
+}
+
+/** The night table for the state's current night. */
+function tableFor(state) {
+    return isFirstNight(state) ? FIRST_NIGHT : OTHER_NIGHTS;
+}
+
+/**
+ * Wake entries for one table step against the CURRENT state. The engine
+ * calls this step by step while resolving, so a character created mid-night
+ * (a starpassed Imp) or a Ravenkeeper killed earlier tonight is evaluated
+ * at the moment their step comes up.
+ */
+function entriesForStep(state, step) {
+    const entries = [];
+    for (const player of state.players) {
+        if (roleName(player) !== step.name) continue;
+
+        const allowedWhileDead = Boolean(step.wakesIf && step.wakesIf(state, player));
+        // Skip dead players unless the step explicitly wakes the dead
+        // (Ravenkeeper dying tonight).
+        if (!player.alive && !allowedWhileDead) continue;
+        // For condition-gated steps, the condition must hold at all.
+        if (step.wakesIf && !step.wakesIf(state, player)) continue;
+        // Skip spent one-shot abilities (Requirement 6.3).
+        if (isSpent(player)) continue;
+
+        entries.push({
+            playerId: player.id,
+            playerName: player.name,
+            seat: player.seat,
+            character: step.name,
+            kind: step.kind,
+            reason: reasonFor(step),
+        });
+    }
+    return entries;
 }
 
 function isFirstNight(state) {
@@ -197,5 +207,8 @@ module.exports = {
     OTHER_NIGHTS,
     nightSequenceFor,
     // Exposed for tests/engine reuse.
+    tableFor,
+    entriesForStep,
+    isFirstNight,
     isSpent,
 };

@@ -1,4 +1,3 @@
-<!-- Enhanced player.html with voting, nomination, and Fortune Teller improvements -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -7,1083 +6,413 @@
     <title>Blood on the Clocktower - Player</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
-        .player-circle {
-            position: absolute;
-            width: 80px;
-            height: 80px;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 12px;
-            font-weight: bold;
-            text-align: center;
-            word-wrap: break-word;
-            transition: all 0.3s ease;
-            cursor: pointer;
+        .game-map { position: relative; width: 420px; height: 420px; margin: 0 auto; }
+        .seat {
+            position: absolute; width: 76px; height: 76px; border-radius: 50%;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            font-size: 12px; font-weight: bold; text-align: center; word-break: break-word;
+            background: #374151; border: 3px solid #4b5563; cursor: pointer; transition: transform .15s;
         }
-        .player-circle:hover {
-            transform: scale(1.1);
-            z-index: 10;
-        }
-        .player-circle.self {
-            border: 3px solid #fbbf24;
-            box-shadow: 0 0 15px rgba(251, 191, 36, 0.5);
-        }
-        .player-circle.dead {
-            opacity: 0.5;
-            background-color: #ef4444 !important;
-            border-color: #dc2626 !important;
-        }
-        .player-circle.selected {
-            border: 4px solid #10b981 !important;
-            box-shadow: 0 0 20px rgba(16, 185, 129, 0.6) !important;
-        }
-        .player-circle.nominated {
-            border: 4px solid #f59e0b !important;
-            box-shadow: 0 0 20px rgba(245, 158, 11, 0.6) !important;
-        }
-        .player-circle.voted {
-            background-color: #7c3aed !important;
-            border-color: #6d28d9 !important;
-        }
-        .game-map {
-            position: relative;
-            width: 500px;
-            height: 500px;
-            margin: 0 auto;
-        }
-        .center-timer {
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            z-index: 5;
-        }
-        .role-info {
-            position: absolute;
-            bottom: 20px;
-            left: 20px;
-            z-index: 10;
-        }
-        .action-prompt {
-            position: absolute;
-            bottom: 20px;
-            right: 20px;
-            z-index: 10;
-        }
-        .day-actions {
-            position: absolute;
-            top: 20px;
-            right: 20px;
-            z-index: 10;
-        }
-        .vote-tally {
-            position: absolute;
-            top: 20px;
-            left: 20px;
-            z-index: 10;
-        }
-        .fortune-teller-selection {
-            position: fixed;
-            bottom: 50%;
-            left: 50%;
-            transform: translate(-50%, 50%);
-            z-index: 20;
-        }
+        .seat:hover { transform: scale(1.08); z-index: 10; }
+        .seat.self { border-color: #fbbf24; box-shadow: 0 0 12px rgba(251,191,36,.5); }
+        .seat.dead { opacity: .55; background: #7f1d1d; }
+        .seat.selected { border-color: #10b981 !important; box-shadow: 0 0 16px rgba(16,185,129,.7); }
+        .seat.nominee { border-color: #f59e0b !important; }
+        .seat.voted::after { content: '✋'; position: absolute; top: -6px; right: -6px; }
+        .seat .sub { font-size: 10px; font-weight: normal; color: #d1d5db; }
+        .center { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); }
     </style>
 </head>
-<body class="bg-gray-900 text-white font-sans flex flex-col min-h-screen items-center justify-center">
-    <div class="container mx-auto p-8 max-w-lg">
-        <!-- Join Game Section -->
-        <div id="joinSection" class="bg-gray-800 p-8 rounded-lg shadow-xl border border-gray-700 space-y-6">
-            <h1 class="text-3xl font-bold text-center text-red-500">Join a Game</h1>
-            
-            <input type="text" id="playerNameInput" placeholder="Enter your name" maxlength="20" class="w-full p-3 rounded-lg bg-gray-700 text-white border border-gray-600 focus:outline-none focus:border-red-500 transition-colors">
-            
-            <input type="text" id="gameCodeInput" placeholder="Enter game code" maxlength="4" class="w-full p-3 rounded-lg bg-gray-700 text-white border border-gray-600 focus:outline-none focus:border-red-500 transition-colors">
-            
-            <button id="joinGameBtn" class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-6 rounded-lg shadow-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
-                Join Game
-            </button>
+<body class="bg-gray-900 text-white font-sans min-h-screen">
+    <!-- Join -->
+    <div id="joinSection" class="max-w-md mx-auto mt-24 bg-gray-800 p-8 rounded-lg shadow-xl border border-gray-700 space-y-5">
+        <h1 class="text-3xl font-bold text-center text-red-500">Join a Game</h1>
+        <input id="playerNameInput" placeholder="Your name" maxlength="20" class="w-full p-3 rounded-lg bg-gray-700 border border-gray-600 focus:outline-none focus:border-red-500">
+        <input id="gameCodeInput" placeholder="Game code" maxlength="4" class="w-full p-3 rounded-lg bg-gray-700 border border-gray-600 uppercase focus:outline-none focus:border-red-500">
+        <button id="joinGameBtn" class="w-full bg-red-600 hover:bg-red-700 font-bold py-3 rounded-lg">Join Game</button>
+        <div id="joinError" class="hidden bg-red-900 border border-red-700 text-red-200 p-3 rounded-lg text-center"></div>
+    </div>
 
-            <div id="joinError" class="hidden bg-red-900 border border-red-700 text-red-200 p-3 rounded-lg text-center">
-                <!-- Error messages will appear here -->
-            </div>
+    <!-- Lobby -->
+    <div id="lobbySection" class="hidden max-w-md mx-auto mt-24 bg-gray-800 p-8 rounded-lg shadow-xl border border-gray-700 space-y-4">
+        <h1 class="text-3xl font-bold text-center text-red-500">Game Lobby</h1>
+        <p id="lobbyGameCode" class="text-center text-xl font-mono text-gray-400"></p>
+        <ul id="playerList" class="bg-gray-700 p-4 rounded-lg space-y-1"></ul>
+        <p class="text-center text-gray-300">Waiting for the host to start the game...</p>
+    </div>
+
+    <!-- Game -->
+    <div id="gameSection" class="hidden max-w-6xl mx-auto p-4">
+        <div class="text-center mb-4">
+            <h1 class="text-3xl font-bold text-red-500">Blood on the Clocktower</h1>
+            <p class="text-gray-400 font-mono">Game <span id="gameMapCode"></span></p>
+            <p id="phaseLabel" class="text-xl mt-1 text-blue-400"></p>
         </div>
 
-        <!-- Lobby Section -->
-        <div id="lobbySection" class="hidden bg-gray-800 p-8 rounded-lg shadow-xl border border-gray-700 space-y-6">
-            <h1 class="text-3xl font-bold text-center text-red-500">Game Lobby</h1>
-            <p id="lobbyGameCode" class="text-center text-xl font-mono text-gray-400"></p>
-            
-            <div id="playerListContainer" class="space-y-4">
-                <h2 class="text-2xl font-semibold text-gray-300">Players in Lobby:</h2>
-                <ul id="playerList" class="bg-gray-700 p-4 rounded-lg space-y-2">
-                    <!-- Player list will be populated here by JavaScript -->
-                </ul>
+        <div class="grid md:grid-cols-3 gap-4">
+            <!-- Left column: role + notebook -->
+            <div class="space-y-4">
+                <div class="bg-gray-800 p-4 rounded-lg border border-gray-600">
+                    <h3 class="text-sm uppercase text-gray-400">Your character</h3>
+                    <h4 id="roleName" class="text-2xl font-bold text-yellow-400"></h4>
+                    <p id="roleTeam" class="text-xs text-gray-400 mb-2"></p>
+                    <p id="roleAbility" class="text-sm text-gray-200"></p>
+                </div>
+                <div class="bg-gray-800 p-4 rounded-lg border border-gray-600">
+                    <h3 class="text-sm uppercase text-gray-400 mb-2">Your notebook (private)</h3>
+                    <ul id="notebook" class="space-y-2 text-sm max-h-80 overflow-y-auto"></ul>
+                </div>
             </div>
-            
-            <div id="waitingMessage" class="text-center text-gray-300">
-                <p>Waiting for host to start the game...</p>
+
+            <!-- Middle: seating circle -->
+            <div>
+                <div class="game-map">
+                    <div id="seats"></div>
+                    <div class="center text-center">
+                        <div id="centerPhase" class="text-lg font-bold text-blue-400"></div>
+                        <div id="centerHint" class="text-xs text-gray-400 w-40"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right: actions + town square log -->
+            <div class="space-y-4">
+                <div id="nightCard" class="hidden bg-blue-900 p-4 rounded-lg border border-blue-600">
+                    <h3 class="font-bold text-blue-200 mb-1" id="nightTitle">Night action</h3>
+                    <p id="nightPrompt" class="text-sm text-blue-100 mb-3"></p>
+                    <p id="nightSelection" class="text-sm text-gray-300 mb-3">Select on the circle.</p>
+                    <button id="nightConfirm" class="w-full bg-blue-600 hover:bg-blue-700 font-bold py-2 rounded-lg disabled:opacity-50" disabled>Confirm</button>
+                </div>
+
+                <div id="dayCard" class="hidden bg-orange-900 p-4 rounded-lg border border-orange-600 space-y-2">
+                    <h3 class="font-bold text-orange-200">Day</h3>
+                    <div id="nominationBox" class="text-sm text-gray-100"></div>
+                    <button id="voteBtn" class="w-full bg-purple-600 hover:bg-purple-700 font-bold py-2 rounded-lg disabled:opacity-50">Raise hand</button>
+                    <p class="text-xs text-gray-300 pt-2">Select a player on the circle, then:</p>
+                    <button id="nominateBtn" class="w-full bg-orange-600 hover:bg-orange-700 font-bold py-2 rounded-lg disabled:opacity-50">Nominate selected</button>
+                    <button id="slayBtn" class="w-full bg-red-700 hover:bg-red-800 font-bold py-2 rounded-lg disabled:opacity-50">Claim Slayer shot at selected</button>
+                </div>
+
+                <div class="bg-gray-800 p-4 rounded-lg border border-gray-600">
+                    <h3 class="text-sm uppercase text-gray-400 mb-2">Town square</h3>
+                    <ul id="townLog" class="space-y-1 text-sm max-h-72 overflow-y-auto"></ul>
+                </div>
             </div>
         </div>
     </div>
 
-    <!-- Game Section -->
-    <div id="gameSection" class="hidden min-h-screen relative bg-gray-900 w-full">
-        <!-- Vote Tally (Top Left) -->
-        <div class="vote-tally">
-            <div id="voteTallyCard" class="hidden bg-gray-800 p-4 rounded-lg border border-gray-600 max-w-xs">
-                <h3 class="text-lg font-bold text-purple-400 mb-2">Vote Tally</h3>
-                <div id="voteTallyContent" class="text-gray-200 text-sm space-y-1">
-                    <!-- Vote counts will appear here -->
-                </div>
-                <div id="voteProgress" class="mt-2 text-xs text-gray-400">
-                    <!-- Voting progress will appear here -->
-                </div>
-            </div>
-        </div>
+    <div id="toast" class="hidden fixed top-4 left-1/2 -translate-x-1/2 px-6 py-3 rounded-lg border z-50"></div>
 
-        <!-- Day Actions (Top Right) -->
-        <div class="day-actions">
-            <div id="dayActionsCard" class="hidden bg-orange-800 p-4 rounded-lg border border-orange-600 max-w-xs">
-                <h3 class="text-lg font-bold text-orange-300 mb-2">Day Actions</h3>
-                <div id="dayActionsContent" class="space-y-2">
-                    <button id="nominateBtn" class="w-full bg-orange-600 hover:bg-orange-700 text-white font-bold py-2 px-4 rounded-lg transition-colors">
-                        Nominate Player
-                    </button>
-                    <button id="voteBtn" class="w-full bg-purple-600 hover:bg-purple-700 text-white font-bold py-2 px-4 rounded-lg transition-colors disabled:opacity-50">
-                        Vote
-                    </button>
-                    <button id="slayerBtn" class="hidden w-full bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-lg transition-colors">
-                        Use Slayer Shot
-                    </button>
-                </div>
-            </div>
-        </div>
-
-        <!-- Role Info (Bottom Left) -->
-        <div class="role-info">
-            <div class="bg-gray-800 p-4 rounded-lg border border-gray-600 max-w-xs">
-                <h3 class="text-lg font-bold text-yellow-400 mb-2">Your Role</h3>
-                <div id="roleCard" class="space-y-2">
-                    <h4 id="roleName" class="text-xl font-bold text-center text-yellow-400"></h4>
-                    <p id="roleAbility" class="text-gray-200 text-sm"></p>
-                    <p id="roleTeam" class="text-gray-400 text-xs text-center"></p>
-                </div>
-            </div>
-        </div>
-
-        <!-- Action Prompt (Bottom Right) -->
-        <div class="action-prompt">
-            <div id="actionPromptCard" class="hidden bg-blue-800 p-4 rounded-lg border border-blue-600 max-w-xs">
-                <h3 class="text-lg font-bold text-blue-300 mb-2">Night Action</h3>
-                <div id="actionContent">
-                    <p id="actionDescription" class="text-blue-100 text-sm mb-3"></p>
-                    <div id="actionButtons" class="space-y-2">
-                        <!-- Action buttons will be populated here -->
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Fortune Teller Selection Modal -->
-        <div id="fortuneTellerModal" class="hidden fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50">
-            <div class="bg-gray-800 p-6 rounded-lg border border-gray-600 max-w-md mx-4">
-                <h3 class="text-xl font-bold text-blue-400 mb-4">Fortune Teller Investigation</h3>
-                <p class="text-gray-200 text-sm mb-4">Select 2 players to investigate:</p>
-                <div id="fortuneTellerTargets" class="space-y-2 mb-4">
-                    <!-- Target selection buttons will appear here -->
-                </div>
-                <div id="fortuneTellerSelected" class="mb-4">
-                    <p class="text-sm text-gray-400">Selected:</p>
-                    <div id="selectedTargets" class="text-blue-300 font-bold">None</div>
-                </div>
-                <div class="flex space-x-2">
-                    <button id="confirmFortuneTeller" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg disabled:opacity-50" disabled>
-                        Investigate
-                    </button>
-                    <button id="cancelFortuneTeller" class="bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded-lg">
-                        Cancel
-                    </button>
-                </div>
-            </div>
-        </div>
-
-        <!-- Game Title and Code -->
-        <div class="text-center pt-8">
-            <h1 class="text-4xl font-bold text-red-500 mb-2">Blood on the Clocktower</h1>
-            <p class="text-gray-400 font-mono">Game Code: <span id="gameMapCode"></span></p>
-            <div id="phaseInfo" class="mt-4 text-xl">
-                <span id="currentPhase" class="text-blue-400">Night</span> 
-                <span id="currentDay" class="text-gray-300">1</span>
-            </div>
-            <div id="gameInstructions" class="mt-2 text-sm text-gray-500">
-                <!-- Phase-specific instructions will appear here -->
-            </div>
-        </div>
-
-        <!-- Player Circle Map -->
-        <div class="flex items-center justify-center min-h-screen">
-            <div class="game-map">
-                <!-- Players will be positioned around this circle -->
-                <div id="playersCircle"></div>
-                
-                <!-- Center Timer -->
-                <div class="center-timer">
-                    <div class="bg-gray-800 border-2 border-gray-600 rounded-full w-32 h-32 flex flex-col items-center justify-center">
-                        <div id="phaseDisplay" class="text-lg font-bold text-blue-400 mb-1">Night</div>
-                        <div id="timerDisplay" class="text-2xl font-bold text-white">00:00</div>
-                        <div id="dayCounter" class="text-sm text-gray-400">Day 1</div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Action Feedback -->
-        <div id="actionFeedback" class="hidden fixed top-4 left-1/2 transform -translate-x-1/2 bg-green-800 text-white px-6 py-3 rounded-lg border border-green-600">
-            <p id="feedbackText">Action feedback will appear here</p>
-        </div>
-
-        <!-- Info Modal -->
-        <div id="infoModal" class="hidden fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50">
-            <div class="bg-gray-800 p-6 rounded-lg border border-gray-600 max-w-md mx-4">
-                <h3 id="infoModalTitle" class="text-xl font-bold text-yellow-400 mb-4"></h3>
-                <div id="infoModalContent" class="text-gray-200 text-sm">
-                    <!-- Modal content will be populated here -->
-                </div>
-                <button id="closeInfoModal" class="mt-4 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg">
-                    Close
-                </button>
-            </div>
-        </div>
-
-        <!-- Game End Modal -->
-        <div id="gameEndModal" class="hidden fixed inset-0 bg-black bg-opacity-90 flex items-center justify-center z-50">
-            <div class="bg-gray-800 p-8 rounded-lg border border-gray-600 max-w-lg mx-4">
-                <h3 id="gameEndTitle" class="text-2xl font-bold text-center mb-4"></h3>
-                <div id="gameEndContent" class="text-gray-200">
-                    <!-- Game end content will be populated here -->
-                </div>
-                <div class="text-center mt-6">
-                    <button id="closeGameEnd" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg">
-                        Close
-                    </button>
-                </div>
+    <!-- Game end reveal -->
+    <div id="endModal" class="hidden fixed inset-0 bg-black bg-opacity-90 flex items-center justify-center z-50">
+        <div class="bg-gray-800 p-8 rounded-lg border border-gray-600 max-w-lg w-full mx-4">
+            <h3 id="endTitle" class="text-3xl font-bold text-center mb-2"></h3>
+            <p id="endReason" class="text-center text-gray-300 mb-4"></p>
+            <ul id="endReveal" class="space-y-1 text-sm"></ul>
+            <div class="text-center mt-6">
+                <button id="endClose" class="bg-blue-600 hover:bg-blue-700 px-6 py-2 rounded-lg">Close</button>
             </div>
         </div>
     </div>
 
     <script src="/socket.io/socket.io.js"></script>
     <script>
-        document.addEventListener('DOMContentLoaded', () => {
-            const socket = io();
-            
-            // DOM elements
-            const joinSection = document.getElementById('joinSection');
-            const lobbySection = document.getElementById('lobbySection');
-            const gameSection = document.getElementById('gameSection');
-            const playerNameInput = document.getElementById('playerNameInput');
-            const gameCodeInput = document.getElementById('gameCodeInput');
-            const joinGameBtn = document.getElementById('joinGameBtn');
-            const joinError = document.getElementById('joinError');
-            const lobbyGameCode = document.getElementById('lobbyGameCode');
-            const playerList = document.getElementById('playerList');
-            const gameMapCode = document.getElementById('gameMapCode');
-            const roleName = document.getElementById('roleName');
-            const roleAbility = document.getElementById('roleAbility');
-            const roleTeam = document.getElementById('roleTeam');
-            const playersCircle = document.getElementById('playersCircle');
-            const phaseDisplay = document.getElementById('phaseDisplay');
-            const currentPhase = document.getElementById('currentPhase');
-            const currentDay = document.getElementById('currentDay');
-            const gameInstructions = document.getElementById('gameInstructions');
-            const actionFeedback = document.getElementById('actionFeedback');
-            const feedbackText = document.getElementById('feedbackText');
-            const actionPromptCard = document.getElementById('actionPromptCard');
-            const actionDescription = document.getElementById('actionDescription');
-            const actionButtons = document.getElementById('actionButtons');
-            
-            // Day action elements
-            const dayActionsCard = document.getElementById('dayActionsCard');
-            const nominateBtn = document.getElementById('nominateBtn');
-            const voteBtn = document.getElementById('voteBtn');
-            const slayerBtn = document.getElementById('slayerBtn');
-            
-            // Vote tally elements
-            const voteTallyCard = document.getElementById('voteTallyCard');
-            const voteTallyContent = document.getElementById('voteTallyContent');
-            const voteProgress = document.getElementById('voteProgress');
-            
-            // Fortune Teller elements
-            const fortuneTellerModal = document.getElementById('fortuneTellerModal');
-            const fortuneTellerTargets = document.getElementById('fortuneTellerTargets');
-            const selectedTargets = document.getElementById('selectedTargets');
-            const confirmFortuneTeller = document.getElementById('confirmFortuneTeller');
-            const cancelFortuneTeller = document.getElementById('cancelFortuneTeller');
-            
-            // Modal elements
-            const infoModal = document.getElementById('infoModal');
-            const infoModalTitle = document.getElementById('infoModalTitle');
-            const infoModalContent = document.getElementById('infoModalContent');
-            const closeInfoModal = document.getElementById('closeInfoModal');
-            const gameEndModal = document.getElementById('gameEndModal');
-            const gameEndTitle = document.getElementById('gameEndTitle');
-            const gameEndContent = document.getElementById('gameEndContent');
-            const closeGameEnd = document.getElementById('closeGameEnd');
+    (() => {
+        const socket = io();
+        const $ = (id) => document.getElementById(id);
+        const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-            let currentPlayers = [];
-            let mySocketId = socket.id;
-            let selectedPlayer = null;
-            let myRole = null;
-            let isNightPhase = false;
-            let isDayPhase = false;
-            let nightActionCompleted = false;
-            let hasVoted = false;
-            let nominationMode = false;
-            let slayerMode = false;
-            let fortuneTellerSelection = [];
+        let me = null;          // {playerId, roleName, team, ability}
+        let view = null;        // last public gameState
+        let selected = [];      // selected seat ids
+        let prompt = null;      // current night wake awaiting a choice
+        let gameCode = '';
 
-            // Get socket ID when connected
-            socket.on('connect', () => {
-                console.log('Connected to server as player.');
-                mySocketId = socket.id;
-            });
+        const nameOf = (id) => {
+            const p = view && view.players.find((x) => x.playerId === id);
+            return p ? p.name : '?';
+        };
 
-            // Utility functions
-            function showFeedback(message, type = 'success') {
-                feedbackText.textContent = message;
-                actionFeedback.className = `fixed top-4 left-1/2 transform -translate-x-1/2 text-white px-6 py-3 rounded-lg border ${
-                    type === 'error' ? 'bg-red-800 border-red-600' : 'bg-green-800 border-green-600'
-                }`;
-                actionFeedback.classList.remove('hidden');
-                setTimeout(() => {
-                    actionFeedback.classList.add('hidden');
-                }, 4000);
+        function toast(text, kind = 'info') {
+            const t = $('toast');
+            t.textContent = text;
+            t.className = 'fixed top-4 left-1/2 -translate-x-1/2 px-6 py-3 rounded-lg border z-50 ' +
+                (kind === 'error' ? 'bg-red-900 border-red-600' : 'bg-green-900 border-green-600');
+            clearTimeout(toast.timer);
+            toast.timer = setTimeout(() => t.classList.add('hidden'), 3500);
+        }
+
+        function logTown(html) {
+            const li = document.createElement('li');
+            li.innerHTML = html;
+            $('townLog').prepend(li);
+        }
+
+        function note(title, html) {
+            const li = document.createElement('li');
+            li.className = 'bg-gray-700 rounded p-2';
+            const when = view ? (view.phase === 'Night' ? `Night ${view.night}` : `Day ${view.day}`) : '';
+            li.innerHTML = `<div class="text-xs text-gray-400">${esc(when)} · ${esc(title)}</div>${html}`;
+            $('notebook').prepend(li);
+        }
+
+        // ---------------- join / lobby ----------------
+        $('joinGameBtn').onclick = () => {
+            gameCode = $('gameCodeInput').value.trim().toUpperCase();
+            socket.emit('joinGame', { gameCode, playerName: $('playerNameInput').value.trim() });
+        };
+        socket.on('joinedGame', (d) => {
+            if (!d.success) {
+                $('joinError').textContent = d.message;
+                $('joinError').classList.remove('hidden');
+                return;
             }
-
-            function showError(message) {
-                joinError.textContent = message;
-                joinError.classList.remove('hidden');
-                setTimeout(() => {
-                    joinError.classList.add('hidden');
-                }, 5000);
-            }
-
-            function showInfoModal(title, content) {
-                infoModalTitle.textContent = title;
-                infoModalContent.innerHTML = content;
-                infoModal.classList.remove('hidden');
-            }
-
-            function showGameEndModal(title, content) {
-                gameEndTitle.textContent = title;
-                gameEndContent.innerHTML = content;
-                gameEndModal.classList.remove('hidden');
-            }
-
-            function hideActionPrompt() {
-                actionPromptCard.classList.add('hidden');
-            }
-
-            function showActionPrompt(description, buttons) {
-                actionDescription.textContent = description;
-                actionButtons.innerHTML = '';
-                
-                buttons.forEach(button => {
-                    const btn = document.createElement('button');
-                    btn.textContent = button.text;
-                    btn.className = 'w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg transition-colors disabled:opacity-50';
-                    btn.disabled = button.disabled || false;
-                    btn.onclick = button.action;
-                    actionButtons.appendChild(btn);
-                });
-                
-                actionPromptCard.classList.remove('hidden');
-            }
-
-            function updateGameInstructions() {
-                let instructions = '';
-                if (isNightPhase) {
-                    if (myRole && myRole.name !== 'Unknown') {
-                        instructions = 'Night phase - Wait for your role ability or watch others act';
-                    } else {
-                        instructions = 'Night phase - Sleep and wait for morning';
-                    }
-                } else if (isDayPhase) {
-                    instructions = 'Day phase - Discuss, nominate players, and vote for executions';
-                } else {
-                    instructions = 'Waiting for game to begin...';
-                }
-                gameInstructions.textContent = instructions;
-            }
-
-            // Position players in a circle
-            function positionPlayersInCircle(players) {
-                if (!playersCircle) return;
-                
-                playersCircle.innerHTML = '';
-                
-                if (!players || players.length === 0) return;
-                
-                const centerX = 250;
-                const centerY = 250;
-                const radius = 180;
-                
-                players.forEach((player, index) => {
-                    const angle = (index / players.length) * 2 * Math.PI - Math.PI / 2;
-                    const x = centerX + radius * Math.cos(angle) - 40;
-                    const y = centerY + radius * Math.sin(angle) - 40;
-                    
-                    const playerElement = document.createElement('div');
-                    const isMe = player.socketId === mySocketId;
-                    const isDead = player.isAlive === false;
-                    const isNominated = player.isNominated || false;
-                    const hasVotedPlayer = player.hasVoted || false;
-                    
-                    let className = 'player-circle text-white';
-                    if (isMe) {
-                        className += ' self bg-yellow-600 border-2 border-yellow-400';
-                    } else {
-                        className += ' bg-blue-600 border-2 border-blue-400';
-                    }
-                    if (isDead) {
-                        className += ' dead';
-                    }
-                    if (isNominated) {
-                        className += ' nominated';
-                    }
-                    if (hasVotedPlayer && isDayPhase) {
-                        className += ' voted';
-                    }
-                    
-                    playerElement.className = className;
-                    playerElement.style.left = `${x}px`;
-                    playerElement.style.top = `${y}px`;
-                    playerElement.textContent = player.playerName;
-                    playerElement.setAttribute('data-player-id', player.socketId);
-                    playerElement.setAttribute('data-player-name', player.playerName);
-                    
-                    // Add click handler
-                    if (!isDead) {
-                        playerElement.addEventListener('click', () => {
-                            handlePlayerClick(player);
-                        });
-                    }
-                    
-                    playersCircle.appendChild(playerElement);
-                });
-            }
-
-            // Handle player clicks
-            function handlePlayerClick(player) {
-                if (player.socketId === mySocketId) return;
-                
-                // Clear previous selection
-                document.querySelectorAll('.player-circle').forEach(el => {
-                    el.classList.remove('selected');
-                });
-                
-                selectedPlayer = player;
-                const selectedElement = document.querySelector(`[data-player-id="${player.socketId}"]`);
-                if (selectedElement) {
-                    selectedElement.classList.add('selected');
-                }
-
-                // Handle different interaction modes
-                if (nominationMode) {
-                    socket.emit('nominate', { targetSocketId: player.socketId });
-                    showFeedback(`You nominated ${player.playerName} for execution`);
-                    nominationMode = false;
-                    updateButtonStates();
-                } else if (isDayPhase && !hasVoted) {
-                    // Voting during day phase
-                    socket.emit('vote', { targetSocketId: player.socketId });
-                    hasVoted = true;
-                    updateButtonStates();
-                } else if (slayerMode && myRole.name === 'Slayer') {
-                    socket.emit('slayer-kill-player', player.socketId);
-                    showFeedback(`You used your Slayer shot on ${player.playerName}`);
-                    slayerMode = false;
-                    slayerBtn.style.display = 'none';
-                } else if (isNightPhase && !nightActionCompleted && myRole) {
-                    handleNightAction(player);
-                }
-            }
-
-            // Handle night actions
-            function handleNightAction(player) {
-                switch (myRole.name) {
-                    case 'Monk':
-                        socket.emit('monk-protected-player', player.socketId);
-                        showFeedback(`You protected ${player.playerName}`);
-                        nightActionCompleted = true;
-                        hideActionPrompt();
-                        break;
-                    case 'Imp':
-                        socket.emit('imp-kill-player', player.socketId);
-                        showFeedback(`You chose to kill ${player.playerName}`);
-                        nightActionCompleted = true;
-                        hideActionPrompt();
-                        break;
-                    case 'Poisoner':
-                        socket.emit('poisoner-poisoned-player', player.socketId);
-                        showFeedback(`You poisoned ${player.playerName}`);
-                        nightActionCompleted = true;
-                        hideActionPrompt();
-                        break;
-                    case 'Butler':
-                        socket.emit('butler-watch-player', player.socketId);
-                        showFeedback(`You aligned with ${player.playerName}`);
-                        nightActionCompleted = true;
-                        hideActionPrompt();
-                        break;
-                    case 'Ravenkeeper':
-                        socket.emit('ravenkeeper-choose-target', player.socketId);
-                        showFeedback(`You will learn ${player.playerName}'s role if you die`);
-                        nightActionCompleted = true;
-                        hideActionPrompt();
-                        break;
-                    case 'Fortune Teller':
-                        showFortuneTellerModal();
-                        break;
-                }
-            }
-
-            // Fortune Teller modal handling
-            function showFortuneTellerModal() {
-                const availablePlayers = currentPlayers.filter(p => 
-                    p.isAlive && p.socketId !== mySocketId
-                );
-                
-                fortuneTellerTargets.innerHTML = '';
-                availablePlayers.forEach(player => {
-                    const btn = document.createElement('button');
-                    btn.textContent = player.playerName;
-                    btn.className = 'w-full bg-gray-600 hover:bg-gray-700 text-white py-2 px-4 rounded-lg transition-colors';
-                    btn.onclick = () => selectFortuneTellerTarget(player);
-                    fortuneTellerTargets.appendChild(btn);
-                });
-                
-                fortuneTellerSelection = [];
-                updateFortuneTellerSelection();
-                fortuneTellerModal.classList.remove('hidden');
-            }
-
-            function selectFortuneTellerTarget(player) {
-                if (fortuneTellerSelection.includes(player)) {
-                    fortuneTellerSelection = fortuneTellerSelection.filter(p => p !== player);
-                } else if (fortuneTellerSelection.length < 2) {
-                    fortuneTellerSelection.push(player);
-                }
-                updateFortuneTellerSelection();
-            }
-
-            function updateFortuneTellerSelection() {
-                if (fortuneTellerSelection.length === 0) {
-                    selectedTargets.textContent = 'None';
-                } else {
-                    selectedTargets.textContent = fortuneTellerSelection.map(p => p.playerName).join(', ');
-                }
-                
-                confirmFortuneTeller.disabled = fortuneTellerSelection.length !== 2;
-                
-                // Update button styles
-                Array.from(fortuneTellerTargets.children).forEach(btn => {
-                    const playerName = btn.textContent;
-                    const isSelected = fortuneTellerSelection.some(p => p.playerName === playerName);
-                    btn.className = isSelected 
-                        ? 'w-full bg-blue-600 hover:bg-blue-700 text-white py-2 px-4 rounded-lg transition-colors'
-                        : 'w-full bg-gray-600 hover:bg-gray-700 text-white py-2 px-4 rounded-lg transition-colors';
-                });
-            }
-
-            // Update button states based on game phase and player state
-            function updateButtonStates() {
-                if (isDayPhase) {
-                    dayActionsCard.classList.remove('hidden');
-                    
-                    nominateBtn.disabled = nominationMode;
-                    nominateBtn.textContent = nominationMode ? 'Click player to nominate' : 'Nominate Player';
-                    
-                    voteBtn.disabled = hasVoted;
-                    voteBtn.textContent = hasVoted ? 'Vote Cast' : 'Vote';
-                    
-                    if (myRole && myRole.name === 'Slayer' && !slayerMode) {
-                        slayerBtn.classList.remove('hidden');
-                        slayerBtn.textContent = slayerMode ? 'Click player to slay' : 'Use Slayer Shot';
-                    }
-                } else {
-                    dayActionsCard.classList.add('hidden');
-                }
-            }
-
-            // Update vote tally display
-            function updateVoteTally(voteData) {
-                if (!isDayPhase) {
-                    voteTallyCard.classList.add('hidden');
-                    return;
-                }
-                
-                voteTallyCard.classList.remove('hidden');
-                voteTallyContent.innerHTML = '';
-                
-                if (voteData.voteTally && Object.keys(voteData.voteTally).length > 0) {
-                    Object.entries(voteData.voteTally).forEach(([playerName, votes]) => {
-                        const voteItem = document.createElement('div');
-                        voteItem.innerHTML = `<strong>${playerName}:</strong> ${votes} vote${votes !== 1 ? 's' : ''}`;
-                        voteTallyContent.appendChild(voteItem);
-                    });
-                } else {
-                    voteTallyContent.innerHTML = '<div class="text-gray-400">No votes cast yet</div>';
-                }
-                
-                if (voteData.totalVotes !== undefined && voteData.alivePlayers !== undefined) {
-                    voteProgress.textContent = `${voteData.totalVotes}/${voteData.alivePlayers} players have voted`;
-                }
-            }
-
-            // Socket event handlers
-            socket.on('joinedGame', (data) => {
-                if (data.success) {
-                    joinSection.classList.add('hidden');
-                    lobbySection.classList.remove('hidden');
-                    lobbyGameCode.textContent = `Game Code: ${data.gameCode}`;
-                } else {
-                    showError(data.message || 'Failed to join game. Please try again.');
-                    joinGameBtn.textContent = 'Join Game';
-                    joinGameBtn.disabled = false;
-                }
-            });
-
-            socket.on('playerListUpdate', (players) => {
-                currentPlayers = players;
-                
-                // Update lobby player list
-                playerList.innerHTML = '';
-                if (players.length === 0) {
-                    playerList.innerHTML = '<li class="text-gray-400">No players yet...</li>';
-                } else {
-                    players.forEach(player => {
-                        const li = document.createElement('li');
-                        li.textContent = player.playerName;
-                        li.className = 'text-gray-200 p-2 border-b border-gray-600 last:border-0';
-                        playerList.appendChild(li);
-                    });
-                }
-                
-                // Update game map if game has started
-                if (!gameSection.classList.contains('hidden')) {
-                    positionPlayersInCircle(players);
-                }
-            });
-
-            socket.on('roleAssigned', (role) => {
-                myRole = role;
-                console.log('Your role has been assigned:', role);
-                
-                // Switch to game view
-                lobbySection.classList.add('hidden');
-                gameSection.classList.remove('hidden');
-                
-                // Set role information
-                roleName.textContent = role.name;
-                roleAbility.textContent = role.ability;
-                
-                // Determine team
-                let team = 'Unknown';
-                if (role.name === 'Imp') team = 'Demon';
-                else if (['Poisoner', 'Spy', 'Baron', 'Scarlet Woman'].includes(role.name)) team = 'Minion';
-                else if (['Saint', 'Recluse', 'Butler'].includes(role.name)) team = 'Outsider';
-                else team = 'Townsfolk';
-                
-                roleTeam.textContent = `Team: ${team}`;
-                
-                // Position players in circle
-                if (currentPlayers && currentPlayers.length > 0) {
-                    positionPlayersInCircle(currentPlayers);
-                }
-                
-                updateGameInstructions();
-                showFeedback(`You are the ${role.name}!`);
-            });
-
-            socket.on('gameStarted', (data) => {
-                currentPlayers = data.players || currentPlayers;
-                gameMapCode.textContent = lobbyGameCode.textContent.split(': ')[1];
-            });
-
-            socket.on('phaseChanged', (data) => {
-                phaseDisplay.textContent = data.phase;
-                currentPhase.textContent = data.phase;
-                currentDay.textContent = data.dayCount;
-                
-                isNightPhase = data.phase === 'Night';
-                isDayPhase = data.phase === 'Day';
-                nightActionCompleted = false;
-                hasVoted = false;
-                nominationMode = false;
-                slayerMode = false;
-                
-                // Update styling
-                if (isNightPhase) {
-                    phaseDisplay.className = 'text-lg font-bold text-blue-400 mb-1';
-                    currentPhase.className = 'text-blue-400';
-                } else {
-                    phaseDisplay.className = 'text-lg font-bold text-orange-400 mb-1';
-                    currentPhase.className = 'text-orange-400';
-                }
-                
-                updateGameInstructions();
-                updateButtonStates();
-                hideActionPrompt();
-                
-                if (!isDayPhase) {
-                    voteTallyCard.classList.add('hidden');
-                }
-            });
-
-            socket.on('nightPhaseStarted', () => {
-                isNightPhase = true;
-                nightActionCompleted = false;
-            });
-
-            socket.on('dayPhaseStarted', (data) => {
-                isDayPhase = true;
-                hasVoted = false;
-                updateButtonStates();
-            });
-
-            // Night action prompts
-            socket.on('monkChoosePlayer', () => {
-                if (myRole.name === 'Monk') {
-                    showActionPrompt('Choose a player to protect from the demon:', [{
-                        text: 'Click on a player to protect them',
-                        action: () => showFeedback('Click on a player in the circle to protect them')
-                    }]);
-                }
-            });
-
-            socket.on('impChooseTarget', () => {
-                if (myRole.name === 'Imp') {
-                    showActionPrompt('Choose your target for tonight:', [{
-                        text: 'Click on a player to kill (including yourself)',
-                        action: () => showFeedback('Click on a player in the circle to target them')
-                    }]);
-                }
-            });
-
-            socket.on('poisonerChooseTarget', () => {
-                if (myRole.name === 'Poisoner') {
-                    showActionPrompt('Choose a player to poison:', [{
-                        text: 'Click on a player to poison them',
-                        action: () => showFeedback('Click on a player in the circle to poison them')
-                    }]);
-                }
-            });
-
-            socket.on('butlerChoosePlayer', () => {
-                if (myRole.name === 'Butler') {
-                    showActionPrompt('Choose a player to align with:', [{
-                        text: 'Click on a player to align with them',
-                        action: () => showFeedback('Click on a player in the circle to align with them')
-                    }]);
-                }
-            });
-
-            socket.on('fortuneTellerChoosePlayers', () => {
-                if (myRole.name === 'Fortune Teller') {
-                    showActionPrompt('Choose 2 players to investigate:', [{
-                        text: 'Open Selection Window',
-                        action: () => showFortuneTellerModal()
-                    }]);
-                }
-            });
-
-            socket.on('ravenkeeperChooseTarget', () => {
-                if (myRole.name === 'Ravenkeeper') {
-                    showActionPrompt('Choose a player to learn about if you die:', [{
-                        text: 'Click on a player to select them',
-                        action: () => showFeedback('Click on a player in the circle to select them')
-                    }]);
-                }
-            });
-
-            // Information role results
-            socket.on('washerwomanInfo', (data) => {
-                showInfoModal('Washerwoman Information', 
-                    `One of these players is the <strong>${data.role}</strong>:<br>
-                    • ${data.players[0]}<br>• ${data.players[1]}`);
-            });
-
-            socket.on('investigatorInfo', (data) => {
-                if (data.message) {
-                    showInfoModal('Investigator Information', data.message);
-                } else {
-                    showInfoModal('Investigator Information', 
-                        `One of these players is a <strong>Minion</strong>:<br>
-                        • ${data.players[0]}<br>• ${data.players[1]}`);
-                }
-            });
-
-            socket.on('librarianInfo', (data) => {
-                if (data.message) {
-                    showInfoModal('Librarian Information', data.message);
-                } else {
-                    showInfoModal('Librarian Information', 
-                        `One of these players is an <strong>Outsider</strong>:<br>
-                        • ${data.players[0]}<br>• ${data.players[1]}`);
-                }
-            });
-
-            socket.on('chefInfo', (data) => {
-                showInfoModal('Chef Information', 
-                    `There are <strong>${data.pairCount}</strong> pairs of adjacent evil players.`);
-            });
-
-            socket.on('empathInfo', (data) => {
-                showInfoModal('Empath Information', 
-                    `<strong>${data.evilCount}</strong> of your living neighbors are evil.<br>
-                    Left neighbor: ${data.leftNeighbor}<br>
-                    Right neighbor: ${data.rightNeighbor}`);
-            });
-
-            socket.on('fortuneTellerResult', (data) => {
-                showInfoModal('Fortune Teller Result', 
-                    `Does either <strong>${data.target1}</strong> or <strong>${data.target2}</strong> register as a demon?<br>
-                    <strong>${data.result}</strong>`);
-            });
-
-            socket.on('undertakerInfo', (data) => {
-                if (data.message) {
-                    showInfoModal('Undertaker Information', data.message);
-                } else {
-                    showInfoModal('Undertaker Information', 
-                        `<strong>${data.executedPlayer}</strong> was executed today.<br>
-                        Their role was: <strong>${data.role}</strong>`);
-                }
-            });
-
-            socket.on('spyGrimoire', (data) => {
-                if (myRole.name === 'Spy') {
-                    let grimoireContent = '<div class="space-y-2">';
-                    data.grimoire.forEach(player => {
-                        grimoireContent += `<div class="p-2 bg-gray-700 rounded">
-                            <strong>${player.playerName}</strong>: ${player.role}
-                            ${!player.isAlive ? ' (Dead)' : ''}
-                            ${player.isPoisoned ? ' (Poisoned)' : ''}
-                        </div>`;
-                    });
-                    grimoireContent += '</div>';
-                    showInfoModal('Spy - Grimoire Information', grimoireContent);
-                }
-            });
-
-            socket.on('ravenkeeperInfo', (data) => {
-                showInfoModal('Ravenkeeper Information', 
-                    `<strong>${data.targetPlayer}</strong> is the <strong>${data.role}</strong>`);
-            });
-
-            // Game events
-            socket.on('actionConfirmed', (message) => {
-                showFeedback(message);
-            });
-
-            socket.on('playerDied', (data) => {
-                showFeedback(`${data.player.playerName} has died (${data.cause})`, 'error');
-                
-                // Update visual representation
-                const playerElement = document.querySelector(`[data-player-id="${data.player.socketId}"]`);
-                if (playerElement) {
-                    playerElement.classList.add('dead');
-                }
-            });
-
-            socket.on('playerNominated', (data) => {
-                showFeedback(`${data.nominator} nominated ${data.nominee} for execution`);
-                
-                // Update visual representation
-                const playerElement = document.querySelector(`[data-player-name="${data.nominee}"]`);
-                if (playerElement) {
-                    playerElement.classList.add('nominated');
-                }
-            });
-
-            socket.on('virginTriggered', (data) => {
-                showInfoModal('Virgin Ability Triggered!', 
-                    `<strong>${data.nominator}</strong> nominated the Virgin <strong>${data.virgin}</strong> and died immediately!`);
-            });
-
-            socket.on('voteUpdate', (data) => {
-                showFeedback(`${data.voter} voted for ${data.target}`);
-                updateVoteTally(data);
-                
-                // Update player visual state
-                const voterElement = document.querySelector(`[data-player-name="${data.voter}"]`);
-                if (voterElement) {
-                    voterElement.classList.add('voted');
-                }
-            });
-
-            socket.on('executionDecided', (data) => {
-                showInfoModal('Execution Decision', 
-                    `<strong>${data.playerName}</strong> received the most votes (${data.votes}) and will be executed.`);
-            });
-
-            socket.on('tieVote', (data) => {
-                showInfoModal('Tie Vote', 
-                    `There was a tie with ${data.votes} votes each. No execution today.<br>
-                    Tied players: ${data.tiedPlayers.join(', ')}`);
-            });
-
-            socket.on('noExecution', (data) => {
-                showInfoModal('No Execution', data.message);
-            });
-
-            socket.on('playerExecuted', (data) => {
-                showFeedback(`${data.player.playerName} was executed with ${data.votes} votes`, 'error');
-            });
-
-            socket.on('votesReset', () => {
-                showFeedback('All votes have been reset by the host');
-                hasVoted = false;
-                updateButtonStates();
-                voteTallyCard.classList.add('hidden');
-                
-                // Clear vote visual indicators
-                document.querySelectorAll('.player-circle').forEach(el => {
-                    el.classList.remove('voted', 'nominated');
-                });
-            });
-
-            socket.on('gameEnded', (data) => {
-                let endContent = `<h4 class="text-xl mb-4">${data.winCondition}</h4>`;
-                endContent += '<div class="space-y-2"><h5 class="text-lg font-bold">Final Roles:</h5>';
-                
-                data.players.forEach(player => {
-                    endContent += `<div class="p-2 bg-gray-700 rounded flex justify-between">
-                        <span>${player.playerName}</span>
-                        <span class="font-bold">${player.role} (${player.team})</span>
-                        ${!player.isAlive ? '<span class="text-red-400">(Dead)</span>' : ''}
-                    </div>`;
-                });
-                
-                endContent += '</div>';
-                showGameEndModal('Game Over!', endContent);
-            });
-
-            // Button event handlers
-            joinGameBtn.addEventListener('click', () => {
-                const playerName = playerNameInput.value.trim();
-                const gameCode = gameCodeInput.value.trim();
-
-                if (!playerName) {
-                    showError('Please enter your name.');
-                    return;
-                }
-
-                if (!gameCode || gameCode.length !== 4) {
-                    showError('Please enter a valid 4-digit game code.');
-                    return;
-                }
-
-                socket.emit('joinGame', { gameCode: gameCode, playerName: playerName });
-                joinGameBtn.textContent = 'Joining...';
-                joinGameBtn.disabled = true;
-            });
-
-            nominateBtn.addEventListener('click', () => {
-                if (!nominationMode) {
-                    nominationMode = true;
-                    updateButtonStates();
-                    showFeedback('Click on a player to nominate them for execution');
-                }
-            });
-
-            voteBtn.addEventListener('click', () => {
-                if (!hasVoted) {
-                    showFeedback('Click on a player to vote for them');
-                }
-            });
-
-            slayerBtn.addEventListener('click', () => {
-                if (myRole.name === 'Slayer') {
-                    slayerMode = true;
-                    showFeedback('Click on a player to use your Slayer shot on them');
-                    updateButtonStates();
-                }
-            });
-
-            // Fortune Teller modal handlers
-            confirmFortuneTeller.addEventListener('click', () => {
-                if (fortuneTellerSelection.length === 2) {
-                    socket.emit('fortune-teller-investigate-players', {
-                        target1SocketId: fortuneTellerSelection[0].socketId,
-                        target2SocketId: fortuneTellerSelection[1].socketId
-                    });
-                    fortuneTellerModal.classList.add('hidden');
-                    nightActionCompleted = true;
-                    hideActionPrompt();
-                    showFeedback(`You investigated ${fortuneTellerSelection[0].playerName} and ${fortuneTellerSelection[1].playerName}`);
-                }
-            });
-
-            cancelFortuneTeller.addEventListener('click', () => {
-                fortuneTellerModal.classList.add('hidden');
-                fortuneTellerSelection = [];
-            });
-
-            // Modal close handlers
-            closeInfoModal.addEventListener('click', () => {
-                infoModal.classList.add('hidden');
-            });
-
-            closeGameEnd.addEventListener('click', () => {
-                gameEndModal.classList.add('hidden');
-                // Could redirect back to lobby or refresh page
-            });
-
-            // Keyboard handlers
-            playerNameInput.addEventListener('keypress', (e) => {
-                if (e.key === 'Enter') {
-                    gameCodeInput.focus();
-                }
-            });
-
-            gameCodeInput.addEventListener('keypress', (e) => {
-                if (e.key === 'Enter') {
-                    joinGameBtn.click();
-                }
-            });
-
-            gameCodeInput.addEventListener('input', (e) => {
-                e.target.value = e.target.value.replace(/[^0-9]/g, '').slice(0, 4);
-            });
-
-            // Close modals on escape key
-            document.addEventListener('keydown', (e) => {
-                if (e.key === 'Escape') {
-                    if (!infoModal.classList.contains('hidden')) {
-                        infoModal.classList.add('hidden');
-                    }
-                    if (!fortuneTellerModal.classList.contains('hidden')) {
-                        fortuneTellerModal.classList.add('hidden');
-                        fortuneTellerSelection = [];
-                    }
-                    if (!gameEndModal.classList.contains('hidden')) {
-                        gameEndModal.classList.add('hidden');
-                    }
-                }
-            });
-
-            socket.on('disconnect', () => {
-                console.log('Disconnected from server.');
-                showError('Disconnected from server. Please refresh and try again.');
-                joinGameBtn.textContent = 'Join Game';
-                joinGameBtn.disabled = false;
-            });
+            gameCode = d.gameCode;
+            $('joinSection').classList.add('hidden');
+            $('lobbySection').classList.remove('hidden');
+            $('lobbyGameCode').textContent = `Code: ${d.gameCode}`;
+            $('gameMapCode').textContent = d.gameCode;
+            if (d.rejoined) toast('Reconnected to your game.');
         });
+        socket.on('playerListUpdate', (players) => {
+            $('playerList').innerHTML = players
+                .map((p) => `<li>${esc(p.name)}${p.connected ? '' : ' <span class="text-gray-400">(away)</span>'}</li>`)
+                .join('');
+        });
+
+        // ---------------- identity ----------------
+        socket.on('you', (y) => {
+            me = y;
+            $('roleName').textContent = y.roleName;
+            $('roleTeam').textContent = `${y.category} · ${y.team === 'good' ? 'Good' : 'Evil'} team`;
+            $('roleTeam').className = 'text-xs mb-2 ' + (y.team === 'good' ? 'text-blue-300' : 'text-red-400');
+            $('roleAbility').textContent = y.ability || '';
+        });
+
+        // ---------------- public state ----------------
+        socket.on('gameState', (s) => {
+            view = s;
+            if (s.phase === 'Lobby') return;
+            $('lobbySection').classList.add('hidden');
+            $('joinSection').classList.add('hidden');
+            $('gameSection').classList.remove('hidden');
+            render();
+        });
+
+        function render() {
+            const s = view;
+            const label = s.phase === 'Night' ? `Night ${s.night}` : s.phase === 'Day' ? `Day ${s.day}` : s.phase;
+            $('phaseLabel').textContent = label;
+            $('centerPhase').textContent = label;
+            $('centerHint').textContent =
+                s.phase === 'Night' ? (prompt ? 'Your turn — choose on the circle.' : 'Eyes closed...') :
+                s.phase === 'Day' ? (s.dayEnded ? 'The day is over.' : `${s.threshold} votes to put on the block`) : '';
+
+            // seating circle
+            const n = s.players.length;
+            const nom = s.currentNomination;
+            $('seats').innerHTML = '';
+            s.players.forEach((p, i) => {
+                const angle = (2 * Math.PI * i) / n - Math.PI / 2;
+                const el = document.createElement('div');
+                el.className = 'seat' +
+                    (me && p.playerId === me.playerId ? ' self' : '') +
+                    (p.alive ? '' : ' dead') +
+                    (selected.includes(p.playerId) ? ' selected' : '') +
+                    (nom && nom.nomineeId === p.playerId ? ' nominee' : '') +
+                    (nom && nom.voters.includes(p.playerId) ? ' voted' : '');
+                el.style.left = `${210 + 170 * Math.cos(angle) - 38}px`;
+                el.style.top = `${210 + 170 * Math.sin(angle) - 38}px`;
+                const sub = p.roleName ? p.roleName :
+                    !p.alive ? (p.ghostVoteUsed ? 'dead · no vote' : 'dead · 1 vote') :
+                    !p.connected ? 'away' : '';
+                el.innerHTML = `<span>${esc(p.name)}</span><span class="sub">${esc(sub)}</span>`;
+                el.onclick = () => toggleSelect(p.playerId);
+                $('seats').appendChild(el);
+            });
+
+            // night card
+            $('nightCard').classList.toggle('hidden', !(s.phase === 'Night' && prompt));
+            if (prompt) {
+                const need = prompt.choiceShape === 'pair' ? 2 : 1;
+                $('nightTitle').textContent = `You are the ${prompt.character}`;
+                $('nightPrompt').textContent = prompt.reason + (need === 2 ? ' (choose two players)' : '');
+                $('nightSelection').textContent = selected.length
+                    ? `Selected: ${selected.map(nameOf).join(', ')}`
+                    : 'Select on the circle.';
+                $('nightConfirm').disabled = selected.length !== need;
+            }
+
+            // day card
+            const dayOpen = s.phase === 'Day' && !s.dayEnded;
+            $('dayCard').classList.toggle('hidden', !dayOpen);
+            if (dayOpen) {
+                const mine = me && s.players.find((p) => p.playerId === me.playerId);
+                if (nom) {
+                    $('nominationBox').innerHTML =
+                        `<b>${esc(nameOf(nom.nominatorId))}</b> nominated <b>${esc(nameOf(nom.nomineeId))}</b>: ` +
+                        `${nom.voters.length} / ${s.threshold} votes`;
+                } else {
+                    $('nominationBox').textContent = 'No open nomination.';
+                }
+                const voted = nom && me && nom.voters.includes(me.playerId);
+                $('voteBtn').disabled = !nom || voted || (mine && !mine.alive && mine.ghostVoteUsed);
+                $('voteBtn').textContent = mine && !mine.alive ? 'Use ghost vote' : voted ? 'Hand raised' : 'Raise hand';
+                $('nominateBtn').disabled = !(mine && mine.alive && selected.length === 1);
+                $('slayBtn').disabled = !(mine && mine.alive && selected.length === 1);
+            }
+        }
+
+        function toggleSelect(id) {
+            const max = prompt && prompt.choiceShape === 'pair' ? 2 : 1;
+            if (selected.includes(id)) selected = selected.filter((x) => x !== id);
+            else selected = [...selected, id].slice(-max);
+            render();
+        }
+
+        // ---------------- actions ----------------
+        $('nightConfirm').onclick = () => {
+            if (!prompt) return;
+            const choice = prompt.choiceShape === 'pair' ? { targetIds: selected.slice() } : { targetId: selected[0] };
+            socket.emit('nightChoice', choice);
+        };
+        $('voteBtn').onclick = () => {
+            if (view && view.currentNomination) {
+                socket.emit('dayAction', { type: 'vote', nomineeId: view.currentNomination.nomineeId });
+            }
+        };
+        $('nominateBtn').onclick = () => socket.emit('dayAction', { type: 'nominate', nomineeId: selected[0] });
+        $('slayBtn').onclick = () => {
+            if (confirm(`Claim the Slayer shot at ${nameOf(selected[0])}?`)) {
+                socket.emit('dayAction', { type: 'slay', targetId: selected[0] });
+            }
+        };
+
+        // ---------------- engine events ----------------
+        socket.on('gameEvent', (ev) => {
+            switch (ev.type) {
+                case 'wake':
+                    if (ev.awaitingChoice) {
+                        prompt = ev;
+                        selected = [];
+                        toast(`Wake up, ${ev.character}.`);
+                    }
+                    break;
+                case 'choiceAccepted':
+                    prompt = null;
+                    selected = [];
+                    toast('Choice recorded. Close your eyes.');
+                    break;
+                case 'info':
+                    note(ev.character, formatInfo(ev.payload));
+                    toast(`New information (${ev.character}) in your notebook.`);
+                    break;
+                case 'poisonApplied':
+                    note('Poisoner', `You poisoned <b>${esc(nameOf(ev.targetId))}</b>.`);
+                    break;
+                case 'roleChanged':
+                    note('New character', `You are now the <b>${esc(ev.roleName)}</b>.`);
+                    toast(`You are now the ${ev.roleName}!`);
+                    break;
+                case 'actionRejected':
+                    toast(ev.reason, 'error');
+                    break;
+                case 'phase':
+                    if (ev.phase === 'Night') {
+                        prompt = null;
+                        selected = [];
+                        logTown(`<span class="text-blue-300">Night ${ev.night} falls.</span>`);
+                    }
+                    break;
+                case 'dawn':
+                    prompt = null;
+                    selected = [];
+                    logTown(ev.deaths.length
+                        ? `<span class="text-red-300">Dawn: ${ev.deaths.map((d) => esc(nameOf(d))).join(', ')} died in the night.</span>`
+                        : '<span class="text-green-300">Dawn: nobody died in the night.</span>');
+                    break;
+                case 'nomination':
+                    selected = [];
+                    logTown(`${esc(nameOf(ev.nominatorId))} nominates ${esc(nameOf(ev.nomineeId))}.`);
+                    break;
+                case 'vote':
+                    logTown(`<span class="text-purple-300">${esc(nameOf(ev.voterId))} votes${ev.ghost ? ' (ghost vote)' : ''} — ${ev.count}.</span>`);
+                    break;
+                case 'nominationClosed':
+                    logTown(`Vote on ${esc(nameOf(ev.nomineeId))} closed: ${ev.votes} vote(s), ${ev.threshold} needed.`);
+                    break;
+                case 'virginTriggered':
+                    logTown(`<span class="text-yellow-300">${esc(nameOf(ev.nominatorId))} nominated the Virgin and is executed!</span>`);
+                    break;
+                case 'slayerShot':
+                    logTown(`${esc(nameOf(ev.shooterId))} claims the Slayer shot at ${esc(nameOf(ev.targetId))}... ${ev.hit ? '<b class="text-red-400">they die!</b>' : 'nothing happens.'}`);
+                    break;
+                case 'execution':
+                    logTown(`<span class="text-red-400">${esc(nameOf(ev.playerId))} is executed.</span>`);
+                    break;
+                case 'playerDied':
+                    if (ev.cause !== 'execution' && ev.cause !== 'virgin') {
+                        logTown(`<span class="text-red-300">${esc(nameOf(ev.playerId))} dies.</span>`);
+                    }
+                    break;
+                case 'dayEnded':
+                    logTown(ev.executedId ? 'The day ends.' : 'The day ends with no execution.');
+                    break;
+                case 'gameEnded':
+                    showEnd(ev);
+                    break;
+                default:
+                    break;
+            }
+            if (view) render();
+        });
+
+        function formatInfo(p) {
+            if (!p) return '';
+            switch (p.type) {
+                case 'minionInfo':
+                    return `The Demon is <b>${esc(p.demon ? p.demon.name : '?')}</b>.` +
+                        (p.minions.length ? ` Fellow Minions: ${p.minions.map((m) => esc(m.name)).join(', ')}.` : '');
+                case 'demonInfo':
+                    return `Your Minions: <b>${p.minions.map((m) => esc(m.name)).join(', ') || 'none'}</b>.<br>` +
+                        `Not in play (safe bluffs): ${p.bluffs.map(esc).join(', ')}.`;
+                case 'washerwoman':
+                case 'librarian':
+                case 'investigator':
+                case 'chef':
+                    return esc(p.statement);
+                case 'empath':
+                    return `<b>${p.count}</b> of your living neighbours (${esc(p.neighbors.left)}, ${esc(p.neighbors.right)}) ${p.count === 1 ? 'is' : 'are'} evil.`;
+                case 'fortuneTeller':
+                    return `${esc(p.targets[0])} &amp; ${esc(p.targets[1])}: <b>${p.answer}</b>${p.answer === 'YES' ? ' — one of them is the Demon' : ''}.`;
+                case 'undertaker':
+                    return p.executed ? `${esc(p.executed.playerName)} was the <b>${esc(p.executed.roleName)}</b>.` : 'Nobody was executed today.';
+                case 'ravenkeeper':
+                    return esc(p.text);
+                case 'spy':
+                    return '<table class="w-full text-xs">' + p.grimoire.players.map((r) =>
+                        `<tr><td>${esc(r.name)}</td><td>${esc(r.role.name)}</td><td>${r.alive ? '' : 'dead'}${r.poisoned ? ' poisoned' : ''}</td></tr>`
+                    ).join('') + '</table>';
+                default:
+                    return esc(JSON.stringify(p));
+            }
+        }
+
+        function showEnd(ev) {
+            prompt = null;
+            $('endTitle').textContent = ev.winner === 'good' ? 'Good wins!' : 'Evil wins!';
+            $('endTitle').className = 'text-3xl font-bold text-center mb-2 ' + (ev.winner === 'good' ? 'text-blue-400' : 'text-red-500');
+            $('endReason').textContent = ev.reason;
+            $('endReveal').innerHTML = ev.reveal.map((r) =>
+                `<li class="flex justify-between"><span>${esc(r.name)}${r.alive ? '' : ' 💀'}</span>` +
+                `<span class="${r.team === 'good' ? 'text-blue-300' : 'text-red-400'}">${esc(r.roleName)}</span></li>`
+            ).join('');
+            $('endModal').classList.remove('hidden');
+        }
+        $('endClose').onclick = () => $('endModal').classList.add('hidden');
+
+        socket.on('disconnect', () => toast('Disconnected — rejoin with the same name and code.', 'error'));
+    })();
     </script>
 </body>
 </html>
