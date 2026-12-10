@@ -1,5 +1,6 @@
 const { Player } = require('./player.js');
 const { Roles } = require('./roles');
+const registration = require('./registration.js');
 
 class Game {
     constructor(gameCode, io) {
@@ -277,8 +278,8 @@ class Game {
     }
 
     isPlayerEvil(player) {
-        return player.role.name === 'Imp' || 
-               Object.values(Roles.MINION.roles).some(r => r.name === player.role.name);
+        // True-team check, centralized in the registration layer.
+        return registration.isEvil(player);
     }
 
     findPlayersByRoleName(roleName) {
