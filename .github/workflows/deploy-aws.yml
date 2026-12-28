@@ -1,0 +1,33 @@
+name: Deploy to AWS (ends running games)
+on:
+  workflow_dispatch: # only runs from the button on the Actions tab
+permissions:
+  contents: read
+  id-token: write # lets AWS confirm which repo this is
+concurrency: { group: deploy-aws, cancel-in-progress: false }
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22 }
+      - run: npm ci && npm test
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: arn:aws:iam::310792823404:role/github-deploy-clocktower
+          aws-region: us-east-2
+      - name: Update the game server
+        run: |
+          id=$(aws ssm send-command --document-name clocktower-deploy --targets Key=tag:Name,Values=clocktower \
+            --parameters "Commit=$GITHUB_SHA" --query Command.CommandId --output text)
+          for _ in $(seq 90); do
+            sleep 5
+            status=$(aws ssm list-command-invocations --command-id "$id" --query 'CommandInvocations[0].Status' --output text)
+            case "$status" in Pending|InProgress|Delayed|None) continue ;; esac
+            break
+          done
+          aws ssm list-command-invocations --command-id "$id" --details --query 'CommandInvocations[0].CommandPlugins[0].Output' --output text
+          echo "Result: $status"
+          [ "$status" = Success ]
